@@ -1,0 +1,3973 @@
+{
+  "info": {
+    "name": "JavaKR Stage 09",
+    "description": "Сквозные HTTP-проверки. Только локальный отдельный экземпляр с фикстурой demo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Регистрация и ожидание",
+      "item": [
+        {
+          "name": "Инициализация запуска и CSRF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = Date.now().toString(36);",
+                  "if (!pm.environment.get(\"baseUrl\").match(/^http:\\/\\/127\\.0\\.0\\.1:\\d+$/)) {",
+                  "  throw new Error(\"Укажите loopback URL отдельного тестового экземпляра\");",
+                  "}",
+                  "pm.collectionVariables.set(\"runMail\", \"review-\" + id + \"@example.test\");",
+                  "pm.collectionVariables.set(\"runMailUpper\", (\"review-\" + id + \"@example.test\").toUpperCase());",
+                  "pm.environment.unset(\"runCsrf\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Гость не видит профиль",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 401, code: \"AUTH_REQUIRED\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Зарегистрировать временную заявку",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{runMailUpper}}\", \"password\": \"{{registrationPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Location указывает на карточку\", () =>",
+                  "          pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/api\\/[a-z]+\\/\\d+$/));",
+                  "pm.test(\"Адрес нормализован, заявка ждёт подтверждения\", () =>",
+                  "      pm.expect(value).to.include({email:pm.variables.get(\"runMail\"), status:\"PENDING\"}));",
+                  "    pm.collectionVariables.set(\"pendingId\", Number(pm.response.headers.get(\"Location\").split(\"/\").pop()));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Повтор адреса в другом регистре",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{runMail}}\", \"password\": \"{{registrationPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 409, code: \"EMAIL_TAKEN\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Некорректный адрес",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"не адрес\", \"password\": \"{{registrationPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 400, code: \"VALIDATION_ERROR\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Вход без подтверждения",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{runMailUpper}}\", \"password\": \"{{registrationPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 403, code: \"ACCOUNT_PENDING\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Информационная страница",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/pending.html"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"text/html\"));",
+                  "pm.test(\"Пояснение об ожидании\", () => pm.expect(pm.response.text()).to.include(\"должен подтвердить заявку\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Сессия ещё не создана",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 401, code: \"AUTH_REQUIRED\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 Администратор и справочники",
+      "item": [
+        {
+          "name": "CSRF для входа admin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Вход admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Свежий CSRF после входа",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Личный кабинет ADMIN",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Назначение профиля\", () => {",
+                  "          pm.expect(value.role).to.eql(\"ADMIN\");",
+                  "          pm.expect(value.email).to.eql(pm.variables.get(\"adminEmail\"));",
+                  "          pm.expect(value).to.have.property(\"student\");",
+                  "          pm.expect(value).to.have.property(\"teacher\");",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Найти 9А",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/classes?q=9А"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Страница записей\", () => {",
+                  "          pm.expect(value.items).to.be.an(\"array\");",
+                  "          pm.expect(value.totalElements).to.be.a(\"number\");",
+                  "          pm.expect(value.page).to.eql(0);",
+                  "        });",
+                  "const found = value.items.find((row) => row.code === \"9А\");",
+                  "pm.test(\"Найден 9А\", () => pm.expect(found).to.be.an(\"object\"));",
+                  "pm.collectionVariables.set(\"demoClass\", found.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Идентификатор демонстрационного преподавателя",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users?q=teacher%40example.test"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Страница записей\", () => {",
+                  "          pm.expect(value.items).to.be.an(\"array\");",
+                  "          pm.expect(value.totalElements).to.be.a(\"number\");",
+                  "          pm.expect(value.page).to.eql(0);",
+                  "        });",
+                  "const found = value.items.find((row) => row.email === pm.variables.get(\"teacherEmail\"));",
+                  "pm.test(\"Найден преподаватель\", () => pm.expect(found).to.include({role:\"TEACHER\",status:\"ACTIVE\"}));",
+                  "pm.collectionVariables.set(\"demoTeacher\", found.teacherId);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Предмет для подбора",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/subjects?q=Английский%20язык"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Страница записей\", () => {",
+                  "          pm.expect(value.items).to.be.an(\"array\");",
+                  "          pm.expect(value.totalElements).to.be.a(\"number\");",
+                  "          pm.expect(value.page).to.eql(0);",
+                  "        });",
+                  "const found = value.items.find((row) => row.name === \"Английский язык\");",
+                  "pm.test(\"Найден предмет\", () => pm.expect(found).to.be.an(\"object\"));",
+                  "pm.collectionVariables.set(\"demoSubject\", found.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Создать classes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/classes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\": \"QA12А\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Location указывает на карточку\", () =>",
+                  "          pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/api\\/[a-z]+\\/\\d+$/));",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.code).to.eql(\"QA12А\"); });",
+                  "pm.collectionVariables.set(\"tmp_classes\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Найти с поиском и сортировкой classes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/classes?q=QA12А&sort=code,asc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Страница записей\", () => {",
+                  "          pm.expect(value.items).to.be.an(\"array\");",
+                  "          pm.expect(value.totalElements).to.be.a(\"number\");",
+                  "          pm.expect(value.page).to.eql(0);",
+                  "        });pm.test(\"Найдена запись\", () => pm.expect(value.items.some(row => row.code === \"QA12А\")).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Прочитать запись classes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/classes/{{tmp_classes}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.code).to.eql(\"QA12А\"); });",
+                  "pm.collectionVariables.set(\"tmp_classes\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Обновить classes",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/classes/{{tmp_classes}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\": \"QA12Б\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.code).to.eql(\"QA12Б\"); });",
+                  "pm.collectionVariables.set(\"tmp_classes\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Создать пару подгрупп",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/subgroups/{{tmp_classes}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"enabled\": true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Созданы две подгруппы\", () => pm.expect(value.items.map(s => s.number)).to.eql([1, 2]));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Прочитать пару подгрупп",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/subgroups?classId={{tmp_classes}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Пара активна\", () => pm.expect(value.enabled).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Убрать пару подгрупп",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/subgroups/{{tmp_classes}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"enabled\": false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Отключено парой\", () => pm.expect(value.items).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Удалить classes",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/classes/{{tmp_classes}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Отсутствие после удаления classes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/classes/{{tmp_classes}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 404, code: \"NOT_FOUND\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Создать teachers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"Ким Тестовый\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Location указывает на карточку\", () =>",
+                  "          pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/api\\/[a-z]+\\/\\d+$/));",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.fullName).to.eql(\"Ким Тестовый\"); });",
+                  "pm.collectionVariables.set(\"tmp_teachers\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Найти с поиском и сортировкой teachers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/teachers?q=Ким%20Тестовый&sort=fullName,asc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Страница записей\", () => {",
+                  "          pm.expect(value.items).to.be.an(\"array\");",
+                  "          pm.expect(value.totalElements).to.be.a(\"number\");",
+                  "          pm.expect(value.page).to.eql(0);",
+                  "        });pm.test(\"Найдена запись\", () => pm.expect(value.items.some(row => row.fullName === \"Ким Тестовый\")).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Прочитать запись teachers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/teachers/{{tmp_teachers}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.fullName).to.eql(\"Ким Тестовый\"); });",
+                  "pm.collectionVariables.set(\"tmp_teachers\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Обновить teachers",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers/{{tmp_teachers}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"Ким Изменённый\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.fullName).to.eql(\"Ким Изменённый\"); });",
+                  "pm.collectionVariables.set(\"tmp_teachers\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Удалить teachers",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/teachers/{{tmp_teachers}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Отсутствие после удаления teachers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/teachers/{{tmp_teachers}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 404, code: \"NOT_FOUND\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Создать subjects",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/subjects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Тестовая ботаника\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Location указывает на карточку\", () =>",
+                  "          pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/api\\/[a-z]+\\/\\d+$/));",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.name).to.eql(\"Тестовая ботаника\"); });",
+                  "pm.collectionVariables.set(\"tmp_subjects\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Найти с поиском и сортировкой subjects",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/subjects?q=Тестовая%20ботаника&sort=name,asc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Страница записей\", () => {",
+                  "          pm.expect(value.items).to.be.an(\"array\");",
+                  "          pm.expect(value.totalElements).to.be.a(\"number\");",
+                  "          pm.expect(value.page).to.eql(0);",
+                  "        });pm.test(\"Найдена запись\", () => pm.expect(value.items.some(row => row.name === \"Тестовая ботаника\")).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Прочитать запись subjects",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/subjects/{{tmp_subjects}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.name).to.eql(\"Тестовая ботаника\"); });",
+                  "pm.collectionVariables.set(\"tmp_subjects\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Обновить subjects",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/subjects/{{tmp_subjects}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Прикладная ботаника\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.name).to.eql(\"Прикладная ботаника\"); });",
+                  "pm.collectionVariables.set(\"tmp_subjects\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Удалить subjects",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/subjects/{{tmp_subjects}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Отсутствие после удаления subjects",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/subjects/{{tmp_subjects}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 404, code: \"NOT_FOUND\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Создать classrooms",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/classrooms",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\": \"QA201\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Location указывает на карточку\", () =>",
+                  "          pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/api\\/[a-z]+\\/\\d+$/));",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.code).to.eql(\"QA201\"); });",
+                  "pm.collectionVariables.set(\"tmp_classrooms\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Найти с поиском и сортировкой classrooms",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/classrooms?q=QA201&sort=code,asc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Страница записей\", () => {",
+                  "          pm.expect(value.items).to.be.an(\"array\");",
+                  "          pm.expect(value.totalElements).to.be.a(\"number\");",
+                  "          pm.expect(value.page).to.eql(0);",
+                  "        });pm.test(\"Найдена запись\", () => pm.expect(value.items.some(row => row.code === \"QA201\")).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Прочитать запись classrooms",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/classrooms/{{tmp_classrooms}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.code).to.eql(\"QA201\"); });",
+                  "pm.collectionVariables.set(\"tmp_classrooms\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Обновить classrooms",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/classrooms/{{tmp_classrooms}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\": \"QA202\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.code).to.eql(\"QA202\"); });",
+                  "pm.collectionVariables.set(\"tmp_classrooms\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Удалить classrooms",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/classrooms/{{tmp_classrooms}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Отсутствие после удаления classrooms",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/classrooms/{{tmp_classrooms}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 404, code: \"NOT_FOUND\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Создать students",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/students",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"Орлов Тестовый\", \"classId\": {{demoClass}}, \"subgroupNumber\": null}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Location указывает на карточку\", () =>",
+                  "          pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/api\\/[a-z]+\\/\\d+$/));",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.fullName).to.eql(\"Орлов Тестовый\"); });",
+                  "pm.collectionVariables.set(\"tmp_students\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Найти с поиском и сортировкой students",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/students?q=Орлов%20Тестовый&sort=fullName,asc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Страница записей\", () => {",
+                  "          pm.expect(value.items).to.be.an(\"array\");",
+                  "          pm.expect(value.totalElements).to.be.a(\"number\");",
+                  "          pm.expect(value.page).to.eql(0);",
+                  "        });pm.test(\"Найдена запись\", () => pm.expect(value.items.some(row => row.fullName === \"Орлов Тестовый\")).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Прочитать запись students",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/students/{{tmp_students}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.fullName).to.eql(\"Орлов Тестовый\"); });",
+                  "pm.collectionVariables.set(\"tmp_students\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Обновить students",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/students/{{tmp_students}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"Орлов Изменённый\", \"classId\": {{demoClass}}, \"subgroupNumber\": null}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); pm.expect(value.fullName).to.eql(\"Орлов Изменённый\"); });",
+                  "pm.collectionVariables.set(\"tmp_students\", value.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Подтвердить заявку с карточкой ученика",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{pendingId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"ACTIVE\", \"role\": \"STUDENT\", \"studentId\": {{tmp_students}}, \"teacherId\": null}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Аккаунт активен\", () => pm.expect(value).to.include({role:\"STUDENT\",status:\"ACTIVE\",studentId:Number(pm.variables.get(\"tmp_students\"))}));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Запрет удаления назначенного ученика",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/students/{{tmp_students}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 409, code: \"IN_USE\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 Расписание и конфликты",
+      "item": [
+        {
+          "name": "Свободное время для 9А",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule/options?classId={{demoClass}}&subjectId={{demoSubject}}&teacherId={{demoTeacher}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Ровно девять кабинетов для пятого дня, шестого урока\", () => {",
+                  "      pm.expect(value.options.map(o => o.classroomCode)).to.eql([\"117\",\"123\",\"124\",\"125\",\"126\",\"127\",\"128\",\"129\",\"130\"]);",
+                  "      pm.expect(value.options.every(o => o.weekday === 5 && o.lessonNumber === 6 && o.startsAt === \"13:05\")).to.eql(true);",
+                  "    });",
+                  "    pm.collectionVariables.set(\"freeRoom\", value.options[0].classroomId);",
+                  "    pm.collectionVariables.set(\"otherRoom\", value.options[1].classroomId);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Создать урок",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/schedule",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"weekday\": 5, \"lessonNumber\": 6, \"classId\": {{demoClass}}, \"subgroupNumber\": null, \"subjectId\": {{demoSubject}}, \"teacherId\": {{demoTeacher}}, \"classroomId\": {{freeRoom}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Location указывает на карточку\", () =>",
+                  "          pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/api\\/[a-z]+\\/\\d+$/));",
+                  "pm.test(\"Сохранённая карточка\", () => { pm.expect(value.id).to.be.a(\"number\").above(0); });",
+                  "pm.collectionVariables.set(\"lessonId\", value.id);",
+                  "pm.test(\"Версия новой записи\", () => pm.expect(value.version).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Административная карточка",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule/{{lessonId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Карточка, версия и звонок\", () => pm.expect(value).to.include({id:Number(pm.variables.get(\"lessonId\")), version:0, weekday:5, lessonNumber:6}));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Новый урок виден в неделе",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule?scope=class&classId={{demoClass}}&date=2026-12-11"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Урок есть в пятницу\", () => pm.expect(value.days[4].lessons.some(x => x.id === Number(pm.variables.get(\"lessonId\")))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Повтор слота вызывает конфликт",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/schedule",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"weekday\": 5, \"lessonNumber\": 6, \"classId\": {{demoClass}}, \"subgroupNumber\": null, \"subjectId\": {{demoSubject}}, \"teacherId\": {{demoTeacher}}, \"classroomId\": {{freeRoom}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 409, code: \"SCHEDULE_CONFLICT\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });",
+                  "pm.test(\"Есть причины\", () => pm.expect(value.conflicts.map(x=>x.code)).to.include.members([\"TEACHER_BUSY\",\"CLASSROOM_BUSY\",\"CLASS_BUSY\"]));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Изменить кабинет",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/schedule/{{lessonId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"weekday\": 5, \"lessonNumber\": 6, \"classId\": {{demoClass}}, \"subgroupNumber\": null, \"subjectId\": {{demoSubject}}, \"teacherId\": {{demoTeacher}}, \"classroomId\": {{otherRoom}}, \"expectedVersion\": 0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Версия выросла\", () => pm.expect(value.version).to.eql(1));",
+                  "pm.collectionVariables.set(\"lessonVersion\",value.version);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Старая версия отклоняется",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/schedule/{{lessonId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"weekday\": 5, \"lessonNumber\": 6, \"classId\": {{demoClass}}, \"subgroupNumber\": null, \"subjectId\": {{demoSubject}}, \"teacherId\": {{demoTeacher}}, \"classroomId\": {{freeRoom}}, \"expectedVersion\": 0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 409, code: \"LESSON_CHANGED\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Удалить тестовый урок",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/schedule/{{lessonId}}?expectedVersion={{lessonVersion}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "После удаления карточки нет",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule/{{lessonId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 404, code: \"NOT_FOUND\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "PDF разрешённого класса",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule/pdf?scope=class&classId={{demoClass}}&date=2026-12-11&period=day"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/pdf\"));",
+                  "pm.test(\"PDF и безопасное скачивание\", () => { pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\"schedule-2026-12-11.pdf\"); pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Три блока статистики",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/statistics"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Три блока, 25 преподавателей и 30 кабинетов\", () => {",
+                  "      pm.expect(Object.keys(value).sort()).to.eql([\"classroomUsage\",\"overview\",\"teacherLoad\"]);",
+                  "      pm.expect(value.teacherLoad).to.have.lengthOf(25);",
+                  "      pm.expect(value.classroomUsage).to.have.lengthOf(30);",
+                  "      pm.expect(value.teacherLoad.reduce((n,t)=>n+t.lessonsPerWeek,0)).to.eql(662);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Выход",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Свежий CSRF после выхода",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 Ученик и учитель",
+      "item": [
+        {
+          "name": "CSRF для входа student",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Вход student",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{studentEmail}}\", \"password\": \"{{studentPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Свежий CSRF после входа",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Личный кабинет STUDENT",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Назначение профиля\", () => {",
+                  "          pm.expect(value.role).to.eql(\"STUDENT\");",
+                  "          pm.expect(value.email).to.eql(pm.variables.get(\"studentEmail\"));",
+                  "          pm.expect(value).to.have.property(\"student\");",
+                  "          pm.expect(value).to.have.property(\"teacher\");",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Собственное расписание ученика",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule?scope=self&date=2026-12-08"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Ученик видит только своё расписание\", () => {",
+                  "      const lessons=value.days.flatMap(d=>d.lessons);",
+                  "      pm.expect(lessons).to.have.lengthOf(29);",
+                  "      pm.expect(lessons.every(l=>l.classCode===\"9А\"&&(l.subgroupNumber===null||l.subgroupNumber===1))).to.eql(true);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Запрет ученику: Другой класс",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule?scope=class&classId={{demoClass}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 403, code: \"ACCESS_DENIED\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Запрет ученику: Чужой кабинет",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule?scope=classroom&classroomId={{freeRoom}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 403, code: \"ACCESS_DENIED\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Запрет ученику: Чужой PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule/pdf?scope=class&classId={{demoClass}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 403, code: \"ACCESS_DENIED\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Запрет ученику: Статистика",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/statistics"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 403, code: \"ACCESS_DENIED\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Запрет записи ученику",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/schedule",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"weekday\": 5, \"lessonNumber\": 6, \"classId\": {{demoClass}}, \"subgroupNumber\": null, \"subjectId\": {{demoSubject}}, \"teacherId\": {{demoTeacher}}, \"classroomId\": {{freeRoom}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 403, code: \"ACCESS_DENIED\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Выход",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Свежий CSRF после выхода",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "CSRF для входа teacher",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Вход teacher",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{teacherEmail}}\", \"password\": \"{{teacherPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Свежий CSRF после входа",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Личный кабинет TEACHER",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Назначение профиля\", () => {",
+                  "          pm.expect(value.role).to.eql(\"TEACHER\");",
+                  "          pm.expect(value.email).to.eql(pm.variables.get(\"teacherEmail\"));",
+                  "          pm.expect(value).to.have.property(\"student\");",
+                  "          pm.expect(value).to.have.property(\"teacher\");",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Собственное расписание учителя",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule?scope=self&date=2026-12-08"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Уроки одного учителя\", () => pm.expect(value.days.flatMap(d=>d.lessons).every(l=>l.teacherId===Number(pm.variables.get(\"demoTeacher\")))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Чтение класса учителем",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule?scope=class&classId={{demoClass}}&date=2026-12-08&period=day"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Две параллельные подгруппы\", () => pm.expect(value.days[0].lessons.filter(l=>l.lessonNumber===6).map(l=>l.subgroupNumber)).to.eql([1,2]));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Чтение кабинета учителем",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/schedule?scope=classroom&classroomId={{freeRoom}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Уроки выбранного кабинета\", () => pm.expect(value.days.flatMap(d=>d.lessons).every(l=>l.classroomCode===\"117\")).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Справочник учеников учителю закрыт",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/students"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 403, code: \"ACCESS_DENIED\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Запрет записи учителю",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/schedule",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"weekday\": 5, \"lessonNumber\": 6, \"classId\": {{demoClass}}, \"subgroupNumber\": null, \"subjectId\": {{demoSubject}}, \"teacherId\": {{demoTeacher}}, \"classroomId\": {{freeRoom}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 403, code: \"ACCESS_DENIED\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Выход",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Свежий CSRF после выхода",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 Смена пароля и некорректные запросы",
+      "item": [
+        {
+          "name": "Вход подтверждённой заявки",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{runMail}}\", \"password\": \"{{registrationPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Получить CSRF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Ошибка текущего пароля",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profile/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\": \"{{newPassword}}\", \"newPassword\": \"{{newPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 400, code: \"INVALID_CURRENT_PASSWORD\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Короткий новый пароль",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profile/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\": \"{{registrationPassword}}\", \"newPassword\": \"короткий\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 400, code: \"VALIDATION_ERROR\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Смена без CSRF",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profile/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\": \"{{registrationPassword}}\", \"newPassword\": \"{{newPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 403, code: \"CSRF_INVALID\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Корректная смена",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profile/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\": \"{{registrationPassword}}\", \"newPassword\": \"{{newPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Старая сессия отозвана",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 401, code: \"AUTH_REQUIRED\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Получить CSRF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Старый пароль не подходит",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{runMail}}\", \"password\": \"{{registrationPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 401, code: \"INVALID_CREDENTIALS\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Новый пароль принят",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{runMail}}\", \"password\": \"{{newPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Получить CSRF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Личный кабинет STUDENT",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profile"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Назначение профиля\", () => {",
+                  "          pm.expect(value.role).to.eql(\"STUDENT\");",
+                  "          pm.expect(value.email).to.eql(pm.variables.get(\"runMail\"));",
+                  "          pm.expect(value).to.have.property(\"student\");",
+                  "          pm.expect(value).to.have.property(\"teacher\");",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Выход",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Свежий CSRF после выхода",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "CSRF для входа admin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Вход admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Свежий CSRF после входа",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Неизвестное поле урока",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/schedule",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"weekday\": 5, \"lessonNumber\": 6, \"classId\": {{demoClass}}, \"subgroupNumber\": null, \"subjectId\": {{demoSubject}}, \"teacherId\": {{demoTeacher}}, \"classroomId\": {{freeRoom}}, \"unexpected\": true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 400, code: \"VALIDATION_ERROR\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Неполный JSON",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/schedule",
+            "body": {
+              "mode": "raw",
+              "raw": "{",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 400, code: \"VALIDATION_ERROR\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Выходной как день недельного урока",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/schedule",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"weekday\": 6, \"lessonNumber\": 6, \"classId\": {{demoClass}}, \"subgroupNumber\": null, \"subjectId\": {{demoSubject}}, \"teacherId\": {{demoTeacher}}, \"classroomId\": {{freeRoom}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 400, code: \"VALIDATION_ERROR\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Недопустимая сортировка",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/subjects?sort=undefined,asc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 400, code: \"INVALID_QUERY\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Заблокировать временный активный аккаунт",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{pendingId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"BLOCKED\",\"role\":\"STUDENT\",\"studentId\":{{tmp_students}},\"teacherId\":null}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Аккаунт заблокирован с прежней связью\", () => pm.expect(value).to.include({status:\"BLOCKED\",role:\"STUDENT\"}));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Вернуть временную заявку в блокировку без привязки",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{pendingId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"BLOCKED\", \"role\": null, \"studentId\": null, \"teacherId\": null}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Временная связь снята\", () => pm.expect(value).to.include({status:\"BLOCKED\",studentId:null,role:null}));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Удалить временную карточку ученика",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/students/{{tmp_students}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Временная карточка удалена",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/students/{{tmp_students}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/problem+json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Код ошибки\", () => {",
+                  "          pm.expect(value).to.include({status: 404, code: \"NOT_FOUND\"});",
+                  "          pm.expect(value.detail).to.be.a(\"string\").and.not.empty;",
+                  "        });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Выход",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{runCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Пустое тело\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"У 204 нет тела с медиа-типом\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Свежий CSRF после выхода",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Медиа-тип\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"));",
+                  "const value = pm.response.json();",
+                  "pm.test(\"JSON-объект без закрытых полей\", () => {",
+                  "          pm.expect(value).to.be.an(\"object\").and.not.an(\"array\");",
+                  "          pm.expect(pm.response.text()).not.to.match(/\"(password|passwordHash|password_hash|authVersion|auth_version|sessionId)\"\\s*:/i);",
+                  "        });",
+                  "pm.test(\"Защита сессии\", () => {",
+                  "      pm.expect(value.headerName).to.eql(\"X-CSRF-TOKEN\");",
+                  "      pm.expect(value.token).to.be.a(\"string\").and.not.empty;",
+                  "      pm.environment.set(\"runCsrf\", value.token);",
+                  "    });",
+                  "pm.environment.unset(\"runCsrf\");"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1660" height="580" viewBox="0 0 1660 580" role="img" aria-label="ER-диаграмма девяти таблиц">
+<rect width="100%" height="100%" fill="#faf9fc"/>
+<text x="35" y="46" font-family="Arial,sans-serif" font-size="25" font-weight="bold" fill="#322847">ER-диаграмма · девять таблиц</text>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="#7961a8"/></marker></defs>
+<path d="M180 123 L525 123" fill="none" stroke="#b3a5cc" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M180 123 L180 238" fill="none" stroke="#b3a5cc" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M180 123 L525 238" fill="none" stroke="#b3a5cc" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M180 238 L525 123" fill="none" stroke="#b3a5cc" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M180 238 L525 238" fill="none" stroke="#b3a5cc" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M525 123 L870 123" fill="none" stroke="#b3a5cc" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M870 238 L870 123" fill="none" stroke="#b3a5cc" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M870 238 L525 238" fill="none" stroke="#b3a5cc" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M180 353 L525 238" fill="none" stroke="#b3a5cc" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M525 353 L525 238" fill="none" stroke="#b3a5cc" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M870 353 L525 238" fill="none" stroke="#b3a5cc" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="35" y="90" width="290" height="66" rx="10" fill="#ede8f8" stroke="#7961a8"/>
+<text x="180" y="130" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" fill="#322847">school_classes</text>
+<rect x="380" y="90" width="290" height="66" rx="10" fill="#ede8f8" stroke="#7961a8"/>
+<text x="525" y="130" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" fill="#322847">students</text>
+<rect x="725" y="90" width="290" height="66" rx="10" fill="#ede8f8" stroke="#7961a8"/>
+<text x="870" y="130" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" fill="#322847">users</text>
+<rect x="35" y="205" width="290" height="66" rx="10" fill="#ede8f8" stroke="#7961a8"/>
+<text x="180" y="245" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" fill="#322847">subgroups</text>
+<rect x="380" y="205" width="290" height="66" rx="10" fill="#ede8f8" stroke="#7961a8"/>
+<text x="525" y="245" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" fill="#322847">lessons</text>
+<rect x="725" y="205" width="290" height="66" rx="10" fill="#ede8f8" stroke="#7961a8"/>
+<text x="870" y="245" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" fill="#322847">teachers</text>
+<rect x="35" y="320" width="290" height="66" rx="10" fill="#ede8f8" stroke="#7961a8"/>
+<text x="180" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" fill="#322847">subjects</text>
+<rect x="380" y="320" width="290" height="66" rx="10" fill="#ede8f8" stroke="#7961a8"/>
+<text x="525" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" fill="#322847">classrooms</text>
+<rect x="725" y="320" width="290" height="66" rx="10" fill="#ede8f8" stroke="#7961a8"/>
+<text x="870" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" fill="#322847">lesson_slots</text>
+<rect x="1080" y="78" width="545" height="465" rx="12" fill="#ffffff" stroke="#d7cdea"/>
+<text x="1105" y="118" font-family="Arial,sans-serif" font-size="20" font-weight="bold" fill="#322847">Связи и кратности</text>
+<text x="1105" y="158" font-family="Arial,sans-serif" font-size="16" fill="#322847">Класс 1 → 0..* учеников</text>
+<text x="1105" y="190" font-family="Arial,sans-serif" font-size="16" fill="#322847">Класс 1 → 0 или 2 подгруппы</text>
+<text x="1105" y="222" font-family="Arial,sans-serif" font-size="16" fill="#322847">Класс 1 → 0..* уроков</text>
+<text x="1105" y="254" font-family="Arial,sans-serif" font-size="16" fill="#322847">Подгруппа 0..1 → 0..* учеников</text>
+<text x="1105" y="286" font-family="Arial,sans-serif" font-size="16" fill="#322847">Подгруппа 0..1 → 0..* уроков</text>
+<text x="1105" y="318" font-family="Arial,sans-serif" font-size="16" fill="#322847">Ученик 0..1 ↔ 0..1 аккаунт</text>
+<text x="1105" y="350" font-family="Arial,sans-serif" font-size="16" fill="#322847">Учитель 0..1 ↔ 0..1 аккаунт</text>
+<text x="1105" y="382" font-family="Arial,sans-serif" font-size="16" fill="#322847">Учитель 1 → 0..* уроков</text>
+<text x="1105" y="414" font-family="Arial,sans-serif" font-size="16" fill="#322847">Предмет 1 → 0..* уроков</text>
+<text x="1105" y="446" font-family="Arial,sans-serif" font-size="16" fill="#322847">Кабинет 1 → 0..* уроков</text>
+<text x="1105" y="478" font-family="Arial,sans-serif" font-size="16" fill="#322847">Звонок 1 → 0..* уроков</text>
+</svg>

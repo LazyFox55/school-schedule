@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:${DEMO_DB_PORT:5433}/${DEMO_DB_NAME:school_schedule_demo}
+    username: ${DEMO_DB_USER:school_schedule_demo}
+    password: ${DEMO_DB_PASSWORD}
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo
+    placeholders:
+      demoAdminPassword: ${DEMO_ADMIN_PASSWORD:}
+      demoStudentPassword: ${DEMO_STUDENT_PASSWORD:}
+      demoTeacherPassword: ${DEMO_TEACHER_PASSWORD:}
+      demoPendingPassword: ${DEMO_PENDING_PASSWORD:}
+
+server:
+  address: 127.0.0.1
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

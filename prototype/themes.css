@@ -1,0 +1,66 @@
+:root {
+  color-scheme: light;
+  --background: #e8e7f5;
+  --surface: #ffffff;
+  --sidebar: #f3f0fa;
+  --primary: #8064c6;
+  --primary-hover: #7054b6;
+  --primary-soft: #eae2f7;
+  --on-primary: #ffffff;
+  --text: #30253f;
+  --text-secondary: #6b5d7c;
+  --border: #eeeaf3;
+  --green: #72a989;
+  --button-surface: #f8f6fc;
+  --button-border: #e3daee;
+  --accent-text: #654993;
+  --arrow: #7555b0;
+  --focus: #6544ac;
+  --switch-track: #837294;
+  --avatar: #e2d7f3;
+  --math-background: #eae2f7;
+  --english-background: #deeee3;
+  --history-background: #f6e8df;
+  --biology-background: #e1e9f8;
+  --russian-background: #f4e3ee;
+  --math-accent: #9c7bc8;
+  --english-accent: var(--green);
+  --history-accent: #d2a176;
+  --biology-accent: #7898c7;
+  --russian-accent: #c38bad;
+  --radius-sm: 9px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #17151f;
+  --surface: #22212b;
+  --sidebar: #2b2737;
+  --primary: #8063c0;
+  --primary-hover: #987bdb;
+  --primary-soft: #332c42;
+  --text: #f1edf8;
+  --text-secondary: #bfb4cf;
+  --border: #3b3546;
+  --green: #79c5a1;
+  --button-surface: #332c42;
+  --button-border: #514561;
+  --accent-text: #e0cdf8;
+  --arrow: #bfa4f1;
+  --focus: #d7bcff;
+  --switch-track: var(--primary);
+  --avatar: #4b3b64;
+  --math-background: #41344f;
+  --english-background: #29463e;
+  --history-background: #493c30;
+  --biology-background: #2e405b;
+  --russian-background: #4b3245;
+}
+
+[data-subject="math"] { --lesson-background: var(--math-background); --lesson-accent: var(--math-accent); }
+[data-subject="english"] { --lesson-background: var(--english-background); --lesson-accent: var(--english-accent); }
+[data-subject="history"] { --lesson-background: var(--history-background); --lesson-accent: var(--history-accent); }
+[data-subject="biology"] { --lesson-background: var(--biology-background); --lesson-accent: var(--biology-accent); }
+[data-subject="russian"] { --lesson-background: var(--russian-background); --lesson-accent: var(--russian-accent); }

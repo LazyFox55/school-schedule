@@ -1,0 +1,60 @@
+spring:
+  application:
+    name: school-schedule
+  datasource:
+    url: ${DB_URL:}
+    username: ${DB_USER:}
+    password: ${DB_PASSWORD:}
+  flyway:
+    locations: classpath:db/migration
+    encoding: UTF-8
+    clean-disabled: true
+    validate-on-migrate: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: ${school.time-zone}
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+      fail-on-numbers-for-enums: true
+      fail-on-unknown-properties: true
+      fail-on-trailing-tokens: true
+    time-zone: ${school.time-zone}
+
+school:
+  time-zone: Europe/Moscow
+
+server:
+  servlet:
+    session:
+      tracking-modes: cookie
+      cookie:
+        http-only: true
+        same-site: lax
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+  error:
+    include-message: never
+    include-stacktrace: never
+
+logging:
+  charset:
+    console: UTF-8
+  level:
+    root: INFO
+    ru.school.schedule: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "OFF"
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

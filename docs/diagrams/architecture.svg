@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="465" viewBox="0 0 1100 465" role="img" aria-label="Архитектура системы">
+<rect width="100%" height="100%" fill="#faf9fc"/><text x="36" y="46" font-family="Arial,sans-serif" font-size="25" font-weight="bold" fill="#322847">Архитектура системы</text>
+<path d="M300 126 L360 126" stroke="#9685b4" stroke-width="2" fill="none"/>
+<path d="M525 162 L525 205" stroke="#9685b4" stroke-width="2" fill="none"/>
+<path d="M525 277 L525 320" stroke="#9685b4" stroke-width="2" fill="none"/>
+<path d="M690 356 L760 241" stroke="#9685b4" stroke-width="2" fill="none"/>
+<path d="M910 277 L910 320" stroke="#9685b4" stroke-width="2" fill="none"/>
+<path d="M165 392 L165 422 L910 422 L910 392" stroke="#9685b4" stroke-width="2" fill="none"/>
+<rect x="30" y="90" width="270" height="72" rx="12" fill="#ede8f8" stroke="#7961a8"/>
+<text x="165.0" y="131.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" fill="#322847">Браузер · HTML · CSS · JS</text>
+<rect x="360" y="90" width="330" height="72" rx="12" fill="#ede8f8" stroke="#7961a8"/>
+<text x="525.0" y="131.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" fill="#322847">Spring Security · сессии · CSRF</text>
+<rect x="360" y="205" width="330" height="72" rx="12" fill="#ede8f8" stroke="#7961a8"/>
+<text x="525.0" y="246.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" fill="#322847">REST API · контроллеры · DTO</text>
+<rect x="360" y="320" width="330" height="72" rx="12" fill="#ede8f8" stroke="#7961a8"/>
+<text x="525.0" y="361.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" fill="#322847">Сервисы · транзакции</text>
+<rect x="760" y="205" width="300" height="72" rx="12" fill="#ede8f8" stroke="#7961a8"/>
+<text x="910.0" y="246.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" fill="#322847">Spring Data JPA · Hibernate</text>
+<rect x="760" y="320" width="300" height="72" rx="12" fill="#ede8f8" stroke="#7961a8"/>
+<text x="910.0" y="361.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" fill="#322847">PostgreSQL</text>
+<rect x="30" y="320" width="270" height="72" rx="12" fill="#ede8f8" stroke="#7961a8"/>
+<text x="165.0" y="361.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" fill="#322847">Flyway · миграции</text>
+</svg>

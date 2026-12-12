@@ -1,0 +1,45 @@
+name: javakr-school-schedule
+
+services:
+  postgres:
+    image: postgres:17.12-bookworm
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
+    environment:
+      POSTGRES_DB: ${DB_NAME:-school_schedule}
+      POSTGRES_USER: ${DB_USER:-school_schedule}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8
+      TZ: Europe/Moscow
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  postgres-demo:
+    image: postgres:17.12-bookworm
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
+    profiles: [demo]
+    environment:
+      POSTGRES_DB: ${DEMO_DB_NAME:-school_schedule_demo}
+      POSTGRES_USER: ${DEMO_DB_USER:-school_schedule_demo}
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:-}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8
+      TZ: Europe/Moscow
+    ports:
+      - "127.0.0.1:${DEMO_DB_PORT:-5433}:5432"
+    volumes:
+      - postgres-demo-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:
+  postgres-demo-data:

@@ -1,0 +1,259 @@
+{
+  "stage": 9,
+  "java": {
+    "surefire": {
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "failsafe": {
+      "tests": 76,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "jacoco": {
+    "lineCoverageThreshold": 0.9,
+    "total": {
+      "branch": {
+        "covered": 505,
+        "missed": 95
+      },
+      "line": {
+        "covered": 1332,
+        "missed": 71
+      },
+      "method": {
+        "covered": 392,
+        "missed": 21
+      },
+      "class": {
+        "covered": 100,
+        "missed": 0
+      }
+    },
+    "packages": {
+      "ru.school.schedule.controller": {
+        "branch": {
+          "covered": 8,
+          "missed": 0
+        },
+        "line": {
+          "covered": 129,
+          "missed": 1
+        },
+        "method": {
+          "covered": 64,
+          "missed": 1
+        },
+        "class": {
+          "covered": 14,
+          "missed": 0
+        }
+      },
+      "ru.school.schedule": {
+        "line": {
+          "covered": 1,
+          "missed": 2
+        },
+        "method": {
+          "covered": 1,
+          "missed": 1
+        },
+        "class": {
+          "covered": 1,
+          "missed": 0
+        }
+      },
+      "ru.school.schedule.repository": {
+        "line": {
+          "covered": 15,
+          "missed": 0
+        },
+        "method": {
+          "covered": 8,
+          "missed": 0
+        },
+        "class": {
+          "covered": 2,
+          "missed": 0
+        }
+      },
+      "ru.school.schedule.security": {
+        "branch": {
+          "covered": 33,
+          "missed": 7
+        },
+        "line": {
+          "covered": 130,
+          "missed": 8
+        },
+        "method": {
+          "covered": 25,
+          "missed": 0
+        },
+        "class": {
+          "covered": 5,
+          "missed": 0
+        }
+      },
+      "ru.school.schedule.service": {
+        "branch": {
+          "covered": 402,
+          "missed": 64
+        },
+        "line": {
+          "covered": 681,
+          "missed": 27
+        },
+        "method": {
+          "covered": 143,
+          "missed": 8
+        },
+        "class": {
+          "covered": 17,
+          "missed": 0
+        }
+      },
+      "ru.school.schedule.exception": {
+        "branch": {
+          "covered": 4,
+          "missed": 0
+        },
+        "line": {
+          "covered": 86,
+          "missed": 6
+        },
+        "method": {
+          "covered": 25,
+          "missed": 4
+        },
+        "class": {
+          "covered": 6,
+          "missed": 0
+        }
+      },
+      "ru.school.schedule.entity": {
+        "branch": {
+          "covered": 3,
+          "missed": 15
+        },
+        "line": {
+          "covered": 114,
+          "missed": 8
+        },
+        "method": {
+          "covered": 59,
+          "missed": 4
+        },
+        "class": {
+          "covered": 12,
+          "missed": 0
+        }
+      },
+      "db.demo": {
+        "branch": {
+          "covered": 54,
+          "missed": 2
+        },
+        "line": {
+          "covered": 109,
+          "missed": 1
+        },
+        "method": {
+          "covered": 14,
+          "missed": 0
+        },
+        "class": {
+          "covered": 1,
+          "missed": 0
+        }
+      },
+      "ru.school.schedule.configuration": {
+        "branch": {
+          "covered": 1,
+          "missed": 7
+        },
+        "line": {
+          "covered": 27,
+          "missed": 18
+        },
+        "method": {
+          "covered": 13,
+          "missed": 3
+        },
+        "class": {
+          "covered": 4,
+          "missed": 0
+        }
+      },
+      "ru.school.schedule.dto": {
+        "line": {
+          "covered": 40,
+          "missed": 0
+        },
+        "method": {
+          "covered": 40,
+          "missed": 0
+        },
+        "class": {
+          "covered": 38,
+          "missed": 0
+        }
+      }
+    }
+  },
+  "playwright": {
+    "passed": 29,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "configuredRetries": 0,
+    "widthsPx": [
+      1440,
+      1280,
+      1024,
+      768,
+      390
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "durationMs": 28395.796000000002
+  },
+  "postmanCollection": {
+    "desktopRunner": "passed",
+    "independentHttpExecution": {
+      "requests": 111,
+      "passed": 441,
+      "failed": 0,
+      "errors": 0
+    },
+    "requests": 111,
+    "iterations": 1,
+    "passedAssertions": 441,
+    "failedAssertions": 0,
+    "skippedAssertions": 0,
+    "errors": 0,
+    "durationMs": 3443,
+    "averageResponseMs": 17,
+    "evidence": "docs/screenshots/stage09-postman-runner.png"
+  },
+  "demo": {
+    "classrooms": 30,
+    "classes": 22,
+    "students": 440,
+    "teachers": 25,
+    "subjects": 18,
+    "accounts": 6,
+    "subgroups": 6,
+    "lessonSlots": 6,
+    "lessons": 662,
+    "conflicts": 0,
+    "freeSlotOptions": 9,
+    "appRestartPreservedLessons": true
+  }
+}

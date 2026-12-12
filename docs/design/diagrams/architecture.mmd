@@ -1,0 +1,25 @@
+flowchart LR
+    subgraph CLIENT["Клиентский уровень"]
+        B["Браузер · HTML5 · CSS3 · Vanilla JavaScript"]
+    end
+    subgraph APP["Серверный уровень · один Spring Boot Maven-проект"]
+        STATIC["Статические страницы и ресурсы"]
+        SEC["Spring Security · сессия · CSRF"]
+        HTTP["REST-контроллеры · DTO · обработка ошибок"]
+        SERVICE["Java 21 · сервисы и транзакции"]
+    end
+    subgraph DATA["Уровень данных"]
+        JPA["Spring Data JPA · Hibernate"]
+        DB[("PostgreSQL")]
+        FLY["Flyway"]
+    end
+
+    B -->|"HTTPS · один origin"| SEC
+    SEC -->|"Страницы"| STATIC
+    SEC -->|"/api"| HTTP
+    STATIC -->|"HTML, CSS, JS и SVG"| B
+    HTTP --> SERVICE
+    SERVICE --> JPA
+    JPA <-->|"Параметризованные запросы"| DB
+    FLY -->|"Схема и фиксированные звонки"| DB
+    HTTP -->|"JSON, PDF или ошибка"| B

@@ -1,0 +1,65 @@
+erDiagram
+    SCHOOL_CLASSES ||--o{ SUBGROUPS : "имеет 0 или 2"
+    SCHOOL_CLASSES ||--o{ STUDENTS : "включает"
+    SCHOOL_CLASSES ||--o{ LESSONS : "имеет"
+    SUBGROUPS o|--o{ STUDENTS : "назначена"
+    SUBGROUPS o|--o{ LESSONS : "занимается"
+    STUDENTS o|--o| USERS : "связан с"
+    TEACHERS o|--o| USERS : "связан с"
+    TEACHERS ||--o{ LESSONS : "ведёт"
+    SUBJECTS ||--o{ LESSONS : "изучается"
+    CLASSROOMS ||--o{ LESSONS : "принимает"
+    LESSON_SLOTS ||--o{ LESSONS : "задаёт время"
+
+    SCHOOL_CLASSES {
+        bigint id PK
+        varchar code UK
+    }
+    SUBGROUPS {
+        bigint class_id PK, FK
+        smallint number PK
+    }
+    STUDENTS {
+        bigint id PK
+        varchar full_name
+        bigint class_id FK
+        smallint subgroup_number FK "необязательная составная ссылка с class_id"
+    }
+    TEACHERS {
+        bigint id PK
+        varchar full_name
+    }
+    SUBJECTS {
+        bigint id PK
+        varchar name "уникальность по lower(name)"
+    }
+    CLASSROOMS {
+        bigint id PK
+        varchar code UK
+    }
+    LESSON_SLOTS {
+        smallint lesson_number PK
+        time starts_at
+        time ends_at
+    }
+    USERS {
+        bigint id PK
+        varchar email UK "канонический адрес"
+        varchar password_hash
+        varchar status
+        varchar role "необязательно"
+        bigint student_id FK, UK "необязательно"
+        bigint teacher_id FK, UK "необязательно"
+        bigint auth_version
+    }
+    LESSONS {
+        bigint id PK
+        smallint weekday
+        smallint lesson_slot_number FK
+        bigint class_id FK
+        smallint subgroup_number FK "необязательная составная ссылка с class_id"
+        bigint subject_id FK
+        bigint teacher_id FK
+        bigint classroom_id FK
+        bigint version
+    }

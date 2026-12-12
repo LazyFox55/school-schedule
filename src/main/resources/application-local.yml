@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:${DB_PORT:5432}/${DB_NAME:school_schedule}
+    username: ${DB_USER:school_schedule}
+    password: ${DB_PASSWORD}
+
+server:
+  address: 127.0.0.1
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

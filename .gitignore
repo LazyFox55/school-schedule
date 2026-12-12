@@ -1,0 +1,40 @@
+# Настройки окружения и секреты
+.env
+.env.*
+!.env.example
+*.local.yml
+*.local.yaml
+*.pem
+*.key
+*.p12
+*.jks
+
+# Сборка и локальные инструменты
+/target/
+/.idea/
+/.vscode/
+*.iml
+.DS_Store
+*.log
+*.tmp
+*.swp
+*~
+/tmp/
+/.agents/
+/.codex/
+
+# Учебные материалы и локальные архивы
+/docs/design.zip
+/docs/private/
+/materials/
+/reports/private/
+*.docx
+*.pdf
+!/docs/examples/*.pdf
+/stage*-review.zip
+
+# Локальные зависимости браузерных тестов
+/tests/e2e/node_modules/
+
+# Локальные результаты проверок
+/stage10-*/
